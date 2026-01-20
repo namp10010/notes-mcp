@@ -19,17 +19,19 @@ except ImportError:
 
 from .config import Config
 from .note_manager import NoteManager
+from .search_engine import SearchEngine
 
 logger = logging.getLogger(__name__)
 
 
 class NotesMCPServer:
     """Notes MCP Server implementation."""
-    
+
     def __init__(self):
         """Initialize the server."""
         self.config = Config()
         self.note_manager = NoteManager(self.config)
+        self.search_engine = SearchEngine(self.note_manager, self.config)
     
     async def create_note(self, title: str, content: str, tags: List[str] = None, 
                        friendly_name: str = None, date: str = None) -> Dict[str, Any]:
@@ -124,44 +126,27 @@ class NotesMCPServer:
     async def find_note(self, date_from: str = None, date_to: str = None, tags: List[str] = None,
                      friendly_name_pattern: str = None, limit: int = 50) -> Dict[str, Any]:
         """Find notes by criteria.
-        
+
         Args:
             date_from: Start date in YYYYMMDDHHmmss format
             date_to: End date in YYYYMMDDHHmmss format
             tags: Filter by tags
             friendly_name_pattern: Regex pattern for friendly name
             limit: Maximum results
-            
+
         Returns:
             List of matching notes
         """
         try:
-            notes = []
-            
-            # Build search criteria
-            query = None
-            date_range = None
-            
-            if date_from and date_to:
-                date_range = (date_from, date_to)
-            
-            # Use find_notes with combined criteria
-            found_notes = self.note_manager.find_notes(
-                query=query,
+            # Use the search engine for filtering
+            found_notes = self.search_engine.find_notes(
+                date_from=date_from,
+                date_to=date_to,
                 tags=tags,
-                date_range=date_range,
+                friendly_name_pattern=friendly_name_pattern,
                 limit=limit
             )
-            
-            # Filter by friendly name pattern if specified
-            if friendly_name_pattern:
-                import re
-                pattern = re.compile(friendly_name_pattern, re.IGNORECASE)
-                found_notes = [
-                    note for note in found_notes
-                    if pattern.search(note.friendly_name)
-                ]
-            
+
             return {
                 "success": True,
                 "notes": [
@@ -187,40 +172,46 @@ class NotesMCPServer:
                 "error": str(e)
             }
     
-    async def search_note(self, query: str, search_in: List[str] = None, 
+    async def search_note(self, query: str, search_in: List[str] = None,
                         fuzzy: bool = False, limit: int = 50) -> Dict[str, Any]:
         """Search notes by content.
-        
+
         Args:
             query: Search query
             search_in: Search targets ["content", "title", "tags", "summary"]
             fuzzy: Enable fuzzy matching
             limit: Maximum results
-            
+
         Returns:
             List of matching notes with scores
         """
         try:
-            # For now, implement basic search without fuzzy matching
-            notes = self.note_manager.find_notes(query=query, limit=limit)
-            
+            # Use the search engine for full-featured search
+            results = self.search_engine.search_notes(
+                query=query,
+                search_in=search_in,
+                fuzzy=fuzzy,
+                limit=limit
+            )
+
             return {
                 "success": True,
                 "notes": [
                     {
-                        "ulid": note.ulid,
-                        "title": note.title,
-                        "friendly_name": note.friendly_name,
-                        "date_key": note.date_key,
-                        "tags": note.tags,
-                        "file_path": note.file_path,
-                        "created_at": note.created_at,
-                        "updated_at": note.updated_at,
-                        "last_accessed": note.last_accessed,
-                        "summary": note.get_summary(),
-                        "relevance_score": 1.0  # Basic scoring
+                        "ulid": result.note.ulid,
+                        "title": result.note.title,
+                        "friendly_name": result.note.friendly_name,
+                        "date_key": result.note.date_key,
+                        "tags": result.note.tags,
+                        "file_path": result.note.file_path,
+                        "created_at": result.note.created_at,
+                        "updated_at": result.note.updated_at,
+                        "last_accessed": result.note.last_accessed,
+                        "summary": result.note.get_summary(),
+                        "relevance_score": result.score,
+                        "matched_fields": result.matched_fields
                     }
-                    for note in notes
+                    for result in results
                 ]
             }
         except Exception as e:
