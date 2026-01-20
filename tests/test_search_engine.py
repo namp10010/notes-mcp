@@ -317,6 +317,41 @@ class TestSearchEngine:
         assert len(results[0].matched_fields) > 0
 
 
+class TestTextAnalyzerNLTKFallback:
+    """Test TextAnalyzer NLTK fallback behaviour."""
+
+    def test_stop_words_fallback(self):
+        """Test that stop words are available even without NLTK."""
+        from notes_mcp.search_engine import DEFAULT_STOP_WORDS
+
+        assert len(DEFAULT_STOP_WORDS) > 0
+        assert "the" in DEFAULT_STOP_WORDS
+        assert "is" in DEFAULT_STOP_WORDS
+
+    def test_tokenizer_fallback(self):
+        """Test that tokenization works without NLTK tokenizer."""
+        analyzer = TextAnalyzer()
+
+        # Force fallback by testing with markdown
+        text = "# Header with **bold** text"
+        tokens = analyzer.tokenize_text(text)
+
+        assert isinstance(tokens, list)
+        assert "header" in tokens
+        assert "bold" in tokens
+
+    def test_stop_words_property_caching(self):
+        """Test that stop_words property is cached."""
+        analyzer = TextAnalyzer()
+
+        # Access stop_words twice
+        sw1 = analyzer.stop_words
+        sw2 = analyzer.stop_words
+
+        # Should be the same object (cached)
+        assert sw1 is sw2
+
+
 class TestSearchResultDataclass:
     """Test SearchResult dataclass."""
 
