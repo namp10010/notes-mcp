@@ -201,13 +201,13 @@ def get_file_size(file_path: str) -> int:
         raise FileNotFoundError(f"File not found: {file_path}")
 
 
-def ensure_directory_exists(directory: str) -> None:
+def ensure_directory(path: str) -> None:
     """Ensure directory exists, create if necessary.
     
     Args:
-        directory: Directory path
+        path: Directory path to create
     """
-    Path(directory).mkdir(parents=True, exist_ok=True)
+    os.makedirs(path, exist_ok=True)
 
 
 def is_valid_ulid(ulid_str: str) -> bool:
@@ -227,16 +227,20 @@ def is_valid_ulid(ulid_str: str) -> bool:
         return False
 
 
-def format_iso_timestamp(dt: datetime) -> str:
-    """Format datetime to ISO 8601 string.
+def format_iso_timestamp(dt: datetime, format_type: str = "iso") -> str:
+    """Format datetime to ISO timestamp.
     
     Args:
-        dt: Datetime to format
+        dt: Datetime object
+        format_type: Type of format ("iso" or "date_key")
         
     Returns:
-        ISO 8601 formatted timestamp
+        Formatted timestamp string
     """
-    return dt.isoformat() + 'Z'
+    if format_type == "date_key":
+        return dt.strftime("%Y%m%d%H%M%S")
+    else:
+        return dt.isoformat() + "Z"
 
 
 def parse_iso_timestamp(timestamp_str: str) -> datetime:

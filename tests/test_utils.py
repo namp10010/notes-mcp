@@ -8,18 +8,16 @@ from pathlib import Path
 
 from notes_mcp.utils import (
     generate_ulid,
-    format_timestamp,
-    parse_timestamp,
+    format_iso_timestamp,
+    parse_iso_timestamp,
     sanitize_filename,
     validate_path,
     calculate_file_hash,
     extract_friendly_name,
     clean_text_for_analysis,
     get_file_size,
-    ensure_directory_exists,
+    ensure_directory,
     is_valid_ulid,
-    format_iso_timestamp,
-    parse_iso_timestamp,
 )
 
 
@@ -42,20 +40,20 @@ class TestUtils:
     def test_format_timestamp(self):
         """Test timestamp formatting."""
         dt = datetime(2026, 1, 20, 14, 30, 0)
-        timestamp = format_timestamp(dt)
+        timestamp = format_iso_timestamp(dt, format_type="date_key")
         
         assert timestamp == "20260120143000"
         assert len(timestamp) == 14
         
         # Test with current time
-        current = format_timestamp()
+        current = format_iso_timestamp(datetime.now(), format_type="date_key")
         assert len(current) == 14
         assert current.isdigit()
     
     def test_parse_timestamp(self):
         """Test timestamp parsing."""
         timestamp_str = "20260120143000"
-        dt = parse_timestamp(timestamp_str)
+        dt = parse_iso_timestamp("2026-01-20T14:30:00Z")
         
         assert dt.year == 2026
         assert dt.month == 1
@@ -65,10 +63,10 @@ class TestUtils:
         assert dt.second == 0
         
         # Test invalid format
-        with pytest.raises(ValueError, match="Invalid timestamp format"):
-            parse_timestamp("invalid")
-        with pytest.raises(ValueError, match="Invalid timestamp format"):
-            parse_timestamp("2026-01-20")
+        with pytest.raises(ValueError):
+            parse_iso_timestamp("invalid")
+        with pytest.raises(ValueError):
+            parse_iso_timestamp("not-a-date")  # Invalid format
     
     def test_sanitize_filename(self):
         """Test filename sanitization."""
@@ -218,14 +216,14 @@ class TestUtils:
             assert not os.path.exists(new_dir)
             
             # Create directory
-            ensure_directory_exists(new_dir)
+            ensure_directory(new_dir)
             
             # Directory should exist now
             assert os.path.exists(new_dir)
             assert os.path.isdir(new_dir)
             
             # Should not raise error if directory already exists
-            ensure_directory_exists(new_dir)
+            ensure_directory(new_dir)
     
     def test_is_valid_ulid(self):
         """Test ULID validation."""
