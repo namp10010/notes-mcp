@@ -36,6 +36,7 @@ setup(
     entry_points={
         'console_scripts': [
             'notes-mcp=notes_mcp.server:main',
+            'notes-cli=notes_mcp.cli_tools:main',
         ],
     },
     classifiers=[

@@ -12,6 +12,7 @@ from typing import Any, Dict, List
 try:
     from mcp.server import Server
     from mcp.server.stdio import stdio_server
+    from mcp.types import InitializeRequest
 except ImportError:
     print("MCP library not found. Install with: pip install mcp")
     sys.exit(1)
@@ -401,6 +402,17 @@ def main():
             await server.run(
                 read_stream,
                 write_stream,
+                InitializeRequest(
+                    method="initialize",
+                    params={
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {},
+                        "clientInfo": {
+                            "name": "notes-mcp-client",
+                            "version": "1.0.0"
+                        }
+                    }
+                ),
             )
     
     print("Starting Notes MCP Server")
