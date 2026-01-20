@@ -10,11 +10,11 @@ import sys
 from typing import Any, Dict, List
 
 try:
-    from mcp.server import Server
+    from mcp.server import Server, NotificationOptions
     from mcp.server.stdio import stdio_server
-    from mcp.types import InitializeRequest
+    from mcp import types
 except ImportError:
-    print("MCP library not found. Install with: pip install mcp")
+    print("MCP library not found. Install with: pip install mcp", file=sys.stderr)
     sys.exit(1)
 
 from .config import Config
@@ -238,12 +238,12 @@ def create_server() -> Server:
     
     # Register tools
     @server.list_tools()
-    async def list_tools() -> List[Dict[str, Any]]:
+    async def list_tools() -> list[types.Tool]:
         return [
-            {
-                "name": "create_note",
-                "description": "Create a new note with automatic indexing",
-                "inputSchema": {
+            types.Tool(
+                name="create_note",
+                description="Create a new note with automatic indexing",
+                inputSchema={
                     "type": "object",
                     "properties": {
                         "title": {"type": "string", "description": "Note title"},
@@ -254,11 +254,11 @@ def create_server() -> Server:
                     },
                     "required": ["title", "content"]
                 }
-            },
-            {
-                "name": "get_note",
-                "description": "Retrieve a specific note by ULID or filename",
-                "inputSchema": {
+            ),
+            types.Tool(
+                name="get_note",
+                description="Retrieve a specific note by ULID or filename",
+                inputSchema={
                     "type": "object",
                     "properties": {
                         "identifier": {"type": "string", "description": "ULID or filename"},
@@ -267,11 +267,11 @@ def create_server() -> Server:
                     },
                     "required": ["identifier"]
                 }
-            },
-            {
-                "name": "find_note",
-                "description": "Find notes by date range, tags, or friendly name pattern",
-                "inputSchema": {
+            ),
+            types.Tool(
+                name="find_note",
+                description="Find notes by date range, tags, or friendly name pattern",
+                inputSchema={
                     "type": "object",
                     "properties": {
                         "date_from": {"type": "string", "description": "Start date (YYYYMMDDHHmmss)"},
@@ -281,11 +281,11 @@ def create_server() -> Server:
                         "limit": {"type": "integer", "description": "Maximum results (default: 50)"}
                     }
                 }
-            },
-            {
-                "name": "search_note",
-                "description": "Full-text search across note content and metadata",
-                "inputSchema": {
+            ),
+            types.Tool(
+                name="search_note",
+                description="Full-text search across note content and metadata",
+                inputSchema={
                     "type": "object",
                     "properties": {
                         "query": {"type": "string", "description": "Search query"},
@@ -295,21 +295,24 @@ def create_server() -> Server:
                     },
                     "required": ["query"]
                 }
-            }
+            )
         ]
     
     @server.call_tool()
-    async def call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    async def call_tool(name: str, arguments: Dict[str, Any]) -> list[types.TextContent]:
         if name == "create_note":
-            return await notes_server.create_note(**arguments)
+            result = await notes_server.create_note(**arguments)
         elif name == "get_note":
-            return await notes_server.get_note(**arguments)
+            result = await notes_server.get_note(**arguments)
         elif name == "find_note":
-            return await notes_server.find_note(**arguments)
+            result = await notes_server.find_note(**arguments)
         elif name == "search_note":
-            return await notes_server.search_note(**arguments)
+            result = await notes_server.search_note(**arguments)
         else:
             raise ValueError(f"Unknown tool: {name}")
+
+        # Return result as JSON text content
+        return [types.TextContent(type="text", text=json.dumps(result, indent=2))]
     
     return server
 
@@ -327,8 +330,12 @@ def main():
     
     args = parser.parse_args()
     
-    # Configure logging
-    logging.basicConfig(level=logging.INFO)
+    # Configure logging to stderr to avoid corrupting stdio JSON-RPC
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        stream=sys.stderr
+    )
     
     # Handle special commands
     if args.status:
@@ -395,33 +402,27 @@ def main():
     
     # Create and run server
     server = create_server()
-    
+
     # Run with stdio
     async def run_server():
         async with stdio_server() as (read_stream, write_stream):
+            init_options = server.create_initialization_options(
+                notification_options=NotificationOptions(),
+                experimental_capabilities={},
+            )
             await server.run(
                 read_stream,
                 write_stream,
-                InitializeRequest(
-                    method="initialize",
-                    params={
-                        "protocolVersion": "2024-11-05",
-                        "capabilities": {},
-                        "clientInfo": {
-                            "name": "notes-mcp-client",
-                            "version": "1.0.0"
-                        }
-                    }
-                ),
+                init_options,
             )
-    
-    print("Starting Notes MCP Server")
-    print("Press Ctrl+C to stop the server")
-    
+
+    # Log to stderr to avoid corrupting stdio JSON-RPC communication
+    logger.info("Starting Notes MCP Server")
+
     try:
         asyncio.run(run_server())
     except KeyboardInterrupt:
-        print("\nServer stopped by user")
+        logger.info("Server stopped by user")
 
 
 if __name__ == "__main__":
