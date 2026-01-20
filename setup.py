@@ -34,8 +34,8 @@ setup(
     install_requires=read_requirements(),
     python_requires=">=3.8",
     entry_points={
-        "console_scripts": [
-            "notes-mcp=notes_mcp.server:main",
+        'console_scripts': [
+            'notes-mcp=notes_mcp.server:main',
         ],
     },
     classifiers=[

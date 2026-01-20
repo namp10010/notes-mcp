@@ -42,8 +42,173 @@ security:
 
 ### Running the Server
 
+#### Local Development
+
 ```bash
+# Activate virtual environment
+source venv/bin/activate
+
+# Run the MCP server
 notes-mcp
+```
+
+#### MCP Server Configuration
+
+The server can be configured through:
+
+1. **Configuration File**: `.notes_config.yaml` (recommended)
+2. **Environment Variables**: Override config file settings
+3. **Command Line Arguments**: Runtime overrides
+
+Example configuration file:
+
+```yaml
+notes:
+  directory: "~/.notes"
+  max_file_size: 10485760  # 10MB
+  auto_rebuild_index: true
+  index_rebuild_interval: 3600  # 1 hour
+
+search:
+  max_results: 50
+  fuzzy_threshold: 0.8
+  stop_words_file: "stopwords.txt"
+
+security:
+  validate_paths: true
+  sanitize_input: true
+```
+
+Environment variables:
+```bash
+export NOTES_DIR="~/my-notes"
+export SEARCH_MAX_RESULTS=100
+export SEARCH_FUZZY_THRESHOLD=0.7
+```
+
+### MCP Server Integration
+
+#### Claude Desktop
+
+1. **Install the package**:
+   ```bash
+   cd /path/to/notes-mcp
+   pip install -e .
+   ```
+
+2. **Configure Claude Desktop**:
+   - Open Claude Desktop settings
+   - Add MCP server configuration:
+   ```json
+   {
+     "mcpServers": {
+       "notes-mcp": {
+         "command": "notes-mcp",
+         "args": [],
+         "env": {
+           "NOTES_DIR": "~/.notes"
+         }
+       }
+     }
+   }
+   ```
+
+3. **Restart Claude Desktop** to load the MCP server
+
+#### Windsurf
+
+1. **Install the package**:
+   ```bash
+   cd /path/to/notes-mcp
+   pip install -e .
+   ```
+
+2. **Configure Windsurf**:
+   - Open Windsurf settings
+   - Add MCP server:
+   ```json
+   {
+     "name": "notes-mcp",
+     "command": "notes-mcp",
+     "args": [],
+     "env": {
+       "NOTES_DIR": "~/notes"
+     }
+   }
+   ```
+
+3. **Restart Windsurf** to enable the MCP tools
+
+#### Other MCP Clients
+
+The server follows the MCP specification and can be integrated with any MCP-compatible client. Use the following server configuration:
+
+```json
+{
+  "name": "notes-mcp",
+  "command": "notes-mcp",
+  "args": [],
+  "env": {
+    "NOTES_DIR": "~/notes"
+  }
+}
+```
+
+### Usage Examples
+
+#### Creating Notes
+
+```python
+# Using the MCP tools in Claude
+create_note(
+    title="Project Planning",
+    content="# Project Planning\n\n## Goals\n- Define objectives\n- Set timeline",
+    tags=["planning", "project"]
+)
+```
+
+#### Searching Notes
+
+```python
+# Find notes by content
+search_note(query="planning")
+
+# Find notes by tags
+find_note(tags=["project", "urgent"])
+
+# Get recent notes
+find_note(limit=10)
+```
+
+#### Managing Notes
+
+```python
+# Get a specific note
+get_note(identifier="01H8X9V2P3R5Y7T8Q0W2E4R6T8Y0U2I3")
+
+# Update a note
+# (Note: This would be implemented through the MCP tools)
+```
+
+### Server Commands
+
+The `notes-mcp` command supports several options:
+
+```bash
+# Run with custom config file
+notes-mcp --config /path/to/config.yaml
+
+# Run with custom notes directory
+notes-mcp --notes-dir /path/to/notes
+
+# Show server status
+notes-mcp --status
+
+# Rebuild index
+notes-mcp --rebuild-index
+
+# Validate index integrity
+notes-mcp --validate-index
 ```
 
 ## MCP Tools
@@ -82,7 +247,7 @@ Full-text search across note content and metadata.
 **Parameters**:
 - `query` (required): Search query
 - `search_in` (optional): Search targets ["content", "title", "tags", "summary"]
-- `fuzzy` (optional): Enable fuzzy matching (default: false)
+- `fuzzy` (optional): Enable fuzzy matching (default: true)
 - `limit` (optional): Maximum results (default: 50)
 
 ## File Structure
