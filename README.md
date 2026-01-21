@@ -279,19 +279,137 @@ The `.notes_index.csv` file contains metadata for fast searching:
 ulid|date_key|friendly_name|title|tags|frequent_words|summary|file_path|created_at|updated_at|last_accessed|file_size|checksum
 ```
 
+## Troubleshooting
+
+### Common Issues
+
+#### Server fails to start
+```bash
+# Check if MCP library is installed
+pip install mcp>=1.25.0
+
+# Verify the server can start
+notes-mcp --status
+```
+
+#### Notes not appearing in search
+```bash
+# Rebuild the index
+notes-mcp --rebuild-index
+
+# Validate index integrity
+notes-mcp --validate-index
+```
+
+#### Permission errors
+- Ensure the notes directory exists and is writable
+- Check file permissions: `chmod 755 ~/notes`
+
+#### MCP client connection issues
+- Verify the server is running: `notes-mcp --status`
+- Check stderr output for errors (logs go to stderr)
+- Ensure the command path is correct in MCP client config
+
+### Debug Mode
+
+Run the test script to verify server functionality:
+```bash
+python test_mcp_server.py
+```
+
 ## Development
+
+### Project Structure
+
+```
+notes-mcp/
+├── notes_mcp/
+│   ├── __init__.py
+│   ├── server.py          # MCP server implementation
+│   ├── note.py            # Note model
+│   ├── note_manager.py    # High-level note operations
+│   ├── index_manager.py   # CSV index management
+│   ├── search_engine.py   # Search and text analysis
+│   ├── config.py          # Configuration management
+│   └── utils.py           # Utility functions
+├── tests/                 # Test suite (146 tests)
+├── examples/              # Usage examples
+└── requirements.txt
+```
 
 ### Running Tests
 
 ```bash
+# Run all tests
 pytest
+
+# Run with coverage report
+pytest --cov=notes_mcp --cov-report=html
+
+# Run specific test file
+pytest tests/test_search_engine.py -v
 ```
 
 ### Code Coverage
 
+Current coverage: **88%** (excluding CLI tools)
+
 ```bash
-pytest --cov=notes_mcp --cov-report=html
+pytest --cov=notes_mcp --cov-report=term-missing
 ```
+
+## API Reference
+
+### Python API
+
+```python
+from notes_mcp.note_manager import NoteManager
+from notes_mcp.search_engine import SearchEngine
+from notes_mcp.config import Config
+
+# Initialise
+config = Config()
+note_manager = NoteManager(config)
+search_engine = SearchEngine(note_manager, config)
+
+# Create a note
+note = note_manager.create_note(
+    title="My Note",
+    content="Note content here",
+    tags=["tag1", "tag2"]
+)
+
+# Search notes
+results = search_engine.search_notes("query", fuzzy=True)
+for result in results:
+    print(f"{result.note.title}: {result.score}")
+
+# Find notes by criteria
+notes = search_engine.find_notes(
+    tags=["project"],
+    date_from="20260101",
+    date_to="20261231"
+)
+```
+
+### SearchEngine Methods
+
+| Method | Description |
+|--------|-------------|
+| `search_notes(query, search_in, fuzzy, limit)` | Full-text search with relevance scoring |
+| `find_notes(date_from, date_to, tags, pattern, limit)` | Filter notes by criteria |
+| `fuzzy_match(text, query, threshold)` | Calculate fuzzy match score |
+| `advanced_search(query, tags, date_from, date_to, fuzzy, boost_tags, limit)` | Combined search with boosting |
+
+### TextAnalyzer Methods
+
+| Method | Description |
+|--------|-------------|
+| `tokenize_text(text)` | Split text into tokens |
+| `remove_stop_words(words)` | Filter out common words |
+| `extract_keywords(text, max_keywords)` | Extract important keywords |
+| `generate_summary(text, max_sentences)` | Create text summary |
+| `calculate_word_frequency(text)` | Count word occurrences |
 
 ## License
 
