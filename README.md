@@ -250,6 +250,46 @@ Full-text search across note content and metadata.
 - `fuzzy` (optional): Enable fuzzy matching (default: true)
 - `limit` (optional): Maximum results (default: 50)
 
+## Web Viewer
+
+A lightweight web interface for browsing notes.
+
+### Quick Start
+
+```bash
+# Install frontend dependencies
+just web-install
+
+# Option 1: Development mode (with hot reload)
+# Terminal 1: Start backend
+just web-server
+
+# Terminal 2: Start frontend dev server
+just web-dev
+# Open http://localhost:5173
+
+# Option 2: Production mode
+just web
+# Open http://localhost:8000
+```
+
+### Features
+
+- Card-based layout showing last 12 notes
+- Full-text search with fuzzy matching
+- Filter by tags
+- Sort by date or title
+- Markdown rendering with syntax highlighting
+- Stats panel with word frequency
+
+### Tech Stack
+
+- **Frontend**: Svelte + Vite (portable to mobile/desktop via Capacitor/Tauri)
+- **Backend**: FastAPI
+- **Markdown**: marked.js
+
+See [WEB.md](WEB.md) for detailed documentation.
+
 ## File Structure
 
 Notes are stored with the filename format: `<ULID>_<YYYYMMDDHHmmss>_<friendly_name>.md`
@@ -331,7 +371,10 @@ notes-mcp/
 │   ├── index_manager.py   # CSV index management
 │   ├── search_engine.py   # Search and text analysis
 │   ├── config.py          # Configuration management
-│   └── utils.py           # Utility functions
+│   ├── utils.py           # Utility functions
+│   └── web/               # Web viewer
+│       ├── app.py         # FastAPI backend
+│       └── frontend/      # Svelte frontend
 ├── tests/                 # Test suite (146 tests)
 ├── examples/              # Usage examples
 └── requirements.txt

@@ -173,3 +173,7 @@ cython_debug/
 
 # NLTK data
 nltk_data/
+
+# Node.js / Frontend
+node_modules/
+notes_mcp/web/frontend/dist/

@@ -92,6 +92,27 @@ check:
 dev-server:
     source venv/bin/activate && python -m notes_mcp.server --notes-dir ./test-notes
 
+# Web app - install frontend dependencies
+web-install:
+    cd notes_mcp/web/frontend && npm install
+
+# Web app - run frontend dev server
+web-dev:
+    cd notes_mcp/web/frontend && npm run dev
+
+# Web app - build frontend for production
+web-build:
+    cd notes_mcp/web/frontend && npm run build
+
+# Web app - run backend server
+web-server:
+    source venv/bin/activate && uvicorn notes_mcp.web.app:app --reload --port 8000
+
+# Web app - run full stack (build frontend, start backend)
+web:
+    cd notes_mcp/web/frontend && npm run build
+    source venv/bin/activate && uvicorn notes_mcp.web.app:app --port 8000
+
 # Windsurf configuration
 windsurf-config:
     @echo "🔧 Windsurf Configuration:"
@@ -161,4 +182,9 @@ help:
     @echo "  just windsurf-config - Show Windsurf config"
     @echo "  just claude-config  - Show Claude Desktop config"
     @echo "  just dev-config     - Show development config"
+    @echo "  just web-install    - Install frontend dependencies"
+    @echo "  just web-dev        - Run frontend dev server"
+    @echo "  just web-build      - Build frontend for production"
+    @echo "  just web-server     - Run backend server"
+    @echo "  just web            - Run full web app (build + serve)"
     @echo "  just help           - Show this help"
