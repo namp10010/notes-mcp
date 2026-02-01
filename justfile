@@ -19,7 +19,7 @@ dev-setup:
 # Install for system-wide use (pipx)
 install:
     # Install with pipx (recommended for system-wide)
-    pipx install --editable .
+    pipx install --force --editable .
     # Inject all dependencies
     pipx inject notes-mcp pyyaml python-frontmatter filelock ulid2 python-ulid mcp
     @echo "✅ System-wide installation complete!"
