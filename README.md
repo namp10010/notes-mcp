@@ -7,6 +7,8 @@ A local note-taking Model Context Protocol (MCP) server that provides intelligen
 - **Markdown Storage**: Notes stored as markdown files with frontmatter metadata
 - **Intelligent Indexing**: CSV-based index for fast retrieval and search
 - **Powerful Search**: Full-text search with relevance scoring and fuzzy matching
+- **Semantic Search**: AI-powered meaning-based search using embeddings (finds conceptually similar notes)
+- **Hybrid Search**: Combines keyword and semantic search for best results
 - **ULID-based Naming**: Chronologically sortable unique identifiers
 - **Database-Ready**: Structure designed for easy migration to relational databases
 - **MCP Tools**: Four core tools for note management
@@ -349,6 +351,64 @@ notes-mcp --validate-index
 - Verify the server is running: `notes-mcp --status`
 - Check stderr output for errors (logs go to stderr)
 - Ensure the command path is correct in MCP client config
+
+### Semantic Search
+
+Semantic search finds notes based on meaning, not just keywords. It uses AI embeddings to understand the context and intent of your queries.
+
+#### How It Works
+
+- When a note is created or updated, its content is converted to a vector embedding
+- Embeddings are stored in a FAISS index (`.semantic_index.faiss`)
+- Search queries are also converted to embeddings and compared against note embeddings
+- Results are ranked by semantic similarity
+
+#### Enabling Semantic Search
+
+Semantic search is enabled by default. To configure:
+
+```yaml
+search:
+  enable_semantic: true           # Enable/disable semantic search
+  semantic_model: "bge-small-en-v1.5"  # Embedding model to use
+  semantic_weight: 0.5            # Weight in hybrid search (0-1)
+  keyword_weight: 0.5             # Weight in hybrid search (0-1)
+```
+
+#### Example Queries
+
+**Without semantic search (keyword only):**
+```
+Query: "project planning"
+Results: Only notes containing exact words "project" or "planning"
+```
+
+**With semantic search:**
+```
+Query: "project planning"
+Results:
+  - "Project planning" (keyword match)
+  - "Quarterly roadmap and objectives" (semantically similar)
+  - "Team goal-setting session" (semantically similar)
+  - "Sprint retrospective notes" (loosely related)
+```
+
+#### Performance
+
+- First search: ~2-3 seconds (model loads from cache)
+- Subsequent searches: 50-100ms
+- Storage: ~1 KB per note in FAISS index
+- Model: 33 MB (cached in `~/.cache/huggingface`)
+
+#### Disabling Semantic Search
+
+To use only keyword search (faster if you have memory constraints):
+
+```python
+search_engine = SearchEngine(config=config)
+search_engine.enable_semantic = False
+results = search_engine.search_notes("query")
+```
 
 ### Debug Mode
 

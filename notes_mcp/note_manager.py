@@ -10,6 +10,7 @@ from .config import Config
 from .note import Note
 from .index_manager import IndexManager
 from .utils import ensure_directory, validate_path
+from .semantic_engine import SemanticEngine
 
 logger = logging.getLogger(__name__)
 
@@ -19,46 +20,53 @@ class NoteManager:
     
     def __init__(self, config: Config = None):
         """Initialize note manager.
-        
+
         Args:
             config: Configuration object
         """
         self.config = config or Config()
         self.index_manager = IndexManager(self.config)
-        
+
+        # Initialise semantic search engine
+        notes_dir = self.config.get_notes_directory()
+        self.semantic_engine = SemanticEngine(notes_dir, self.config)
+
         # Ensure notes directory exists
-        ensure_directory(self.config.get_notes_directory())
+        ensure_directory(notes_dir)
     
     def create_note(self, title: str, content: str, tags: List[str] = None) -> Note:
         """Create a new note.
-        
+
         Args:
             title: Note title
             content: Note content (markdown)
             tags: List of tags
-            
+
         Returns:
             Created note
-            
+
         Raises:
             ValueError: If title or content is invalid
         """
         # Validate inputs
         if not title or not title.strip():
             raise ValueError("Title cannot be empty")
-        
+
         if not content or not content.strip():
             raise ValueError("Content cannot be empty")
-        
+
         # Create note
         note = Note.from_content(title, content, tags, self.config)
-        
+
         # Save note to file
         note.save(self.config)
-        
+
         # Add to index
         self.index_manager.add_note(note)
-        
+
+        # Add to semantic index
+        self.semantic_engine.add_note(note)
+
         logger.info(f"Created note: {note.title} ({note.ulid})")
         return note
     
@@ -130,9 +138,13 @@ class NoteManager:
             # Save changes
             note.save(self.config)
             self.index_manager.update_note(note)
-            
+
+            # Update semantic index (remove and re-add)
+            self.semantic_engine.remove_note(ulid)
+            self.semantic_engine.add_note(note)
+
             logger.info(f"Updated note: {note.title} ({note.ulid})")
-        
+
         return note
     
     def delete_note(self, ulid: str) -> bool:
@@ -159,10 +171,13 @@ class NoteManager:
         
         # Remove from index
         removed = self.index_manager.remove_note(ulid)
-        
+
+        # Remove from semantic index
+        self.semantic_engine.remove_note(ulid)
+
         if removed:
             logger.info(f"Deleted note: {ulid}")
-        
+
         return removed
     
     def find_notes(self, query: str = None, tags: List[str] = None, 
@@ -274,11 +289,17 @@ class NoteManager:
     
     def rebuild_index(self) -> int:
         """Rebuild the entire index from files.
-        
+
         Returns:
             Number of notes indexed
         """
-        return self.index_manager.rebuild_index()
+        count = self.index_manager.rebuild_index()
+
+        # Also rebuild semantic index
+        notes = self.index_manager.get_all_notes()
+        self.semantic_engine.rebuild_index(notes)
+
+        return count
     
     def validate_index(self) -> Dict[str, Any]:
         """Validate the index for consistency.

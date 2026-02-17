@@ -26,6 +26,10 @@ class Config:
             "max_results": 50,
             "fuzzy_threshold": 0.8,
             "stop_words_file": "stopwords.txt",
+            "enable_semantic": True,
+            "semantic_model": "bge-small-en-v1.5",
+            "semantic_weight": 0.5,
+            "keyword_weight": 0.5,
         },
         "security": {
             "validate_paths": True,

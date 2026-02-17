@@ -21,6 +21,7 @@ from .config import Config
 from .index_manager import IndexManager
 from .note import Note
 from .note_manager import NoteManager
+from .semantic_engine import SemanticEngine
 
 logger = logging.getLogger(__name__)
 
@@ -271,15 +272,23 @@ class SearchEngine:
         self.fuzzy_threshold = self.config.get("search", "fuzzy_threshold")
         self.max_results = self.config.get("search", "max_results")
 
+        # Semantic search
+        notes_dir = self.config.get("notes", "directory")
+        self.semantic_engine = SemanticEngine(notes_dir, self.config)
+        self.semantic_enabled = self.config.get("search", "enable_semantic", default=True)
+        self.semantic_weight = self.config.get("search", "semantic_weight", default=0.5)
+        self.keyword_weight = self.config.get("search", "keyword_weight", default=0.5)
+
     def search_notes(self, query: str, search_in: List[str] = None,
-                    fuzzy: bool = False, limit: int = None) -> List[SearchResult]:
-        """Search notes by query.
+                    fuzzy: bool = False, limit: int = None, use_semantic: bool = True) -> List[SearchResult]:
+        """Search notes by query with optional semantic search.
 
         Args:
             query: Search query
             search_in: Fields to search in (default: title, content, tags, summary)
             fuzzy: Enable fuzzy matching
             limit: Maximum results (default from config)
+            use_semantic: Use semantic search if available
 
         Returns:
             List of SearchResult objects sorted by relevance
@@ -293,18 +302,62 @@ class SearchEngine:
         if limit is None:
             limit = self.max_results
 
-        query = query.strip().lower()
+        query_lower = query.strip().lower()
         notes = self.index_manager.get_all_notes()
-        results = []
 
+        # Keyword search
+        keyword_results = {}
         for note in notes:
-            score, matched_fields = self._calculate_relevance(note, query, search_in, fuzzy)
-
+            score, matched_fields = self._calculate_relevance(note, query_lower, search_in, fuzzy)
             if score > 0:
+                keyword_results[note.ulid] = (score, matched_fields)
+
+        # Semantic search (if enabled)
+        semantic_results = {}
+        if use_semantic and self.semantic_enabled and self.semantic_engine.is_enabled():
+            try:
+                semantic_matches = self.semantic_engine.search_with_notes(query, notes, limit=limit * 2)
+                for note, similarity_score in semantic_matches:
+                    # Normalize similarity (0-1) to same scale as keyword scores (0-3+)
+                    normalized_score = similarity_score * 2.0
+                    semantic_results[note.ulid] = (normalized_score, ['semantic'])
+            except Exception as e:
+                logger.warning(f"Semantic search failed: {e}")
+
+        # Merge results using weighted hybrid scoring
+        merged_results = {}
+
+        # Add keyword results
+        for ulid, (score, matched_fields) in keyword_results.items():
+            merged_results[ulid] = {
+                'keyword_score': score,
+                'semantic_score': 0.0,
+                'matched_fields': matched_fields
+            }
+
+        # Merge semantic results
+        for ulid, (score, matched_fields) in semantic_results.items():
+            if ulid in merged_results:
+                merged_results[ulid]['semantic_score'] = score
+                merged_results[ulid]['matched_fields'].extend(['semantic'])
+            else:
+                merged_results[ulid] = {
+                    'keyword_score': 0.0,
+                    'semantic_score': score,
+                    'matched_fields': ['semantic']
+                }
+
+        # Convert to SearchResult with combined score
+        results = []
+        for note in notes:
+            if note.ulid in merged_results:
+                r = merged_results[note.ulid]
+                combined_score = (r['keyword_score'] * self.keyword_weight +
+                                r['semantic_score'] * self.semantic_weight)
                 results.append(SearchResult(
                     note=note,
-                    score=score,
-                    matched_fields=matched_fields
+                    score=combined_score,
+                    matched_fields=list(set(r['matched_fields']))
                 ))
 
         # Sort by score (descending)
