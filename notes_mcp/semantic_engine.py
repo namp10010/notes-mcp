@@ -141,6 +141,7 @@ class SemanticEngine:
                 "embedding_id": embedding_id
             })
 
+            self._save_index()
             logger.debug(f"Added embedding for note {note.ulid}")
         except Exception as e:
             logger.error(f"Failed to add note embedding: {e}")
