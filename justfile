@@ -21,7 +21,7 @@ install:
     # Install with pipx (recommended for system-wide)
     pipx install --force --editable .
     # Inject all dependencies
-    pipx inject notes-mcp pyyaml python-frontmatter filelock ulid2 python-ulid mcp
+    pipx inject notes-mcp pyyaml python-frontmatter ulid2 python-ulid mcp
     @echo "✅ System-wide installation complete!"
     @echo "Run 'notes-mcp --help' to verify"
 

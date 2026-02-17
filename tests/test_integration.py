@@ -425,10 +425,12 @@ class TestFullWorkflow:
             tags=["rebuild"]
         )
 
-        # Manually corrupt index by removing an entry
-        all_notes = self.note_manager.index_manager.get_all_notes()
-        corrupted = [n for n in all_notes if n.ulid != note1.ulid]
-        self.note_manager.index_manager._write_all_notes(corrupted)
+        # Manually corrupt index by removing an entry via SQL
+        import sqlite3
+        conn = sqlite3.connect(self.note_manager.index_manager.index_file)
+        conn.execute("DELETE FROM notes WHERE ulid = ?", (note1.ulid,))
+        conn.commit()
+        conn.close()
 
         # Verify corruption
         assert self.note_manager.index_manager.get_note(note1.ulid) is None

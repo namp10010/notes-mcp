@@ -303,14 +303,24 @@ class SearchEngine:
             limit = self.max_results
 
         query_lower = query.strip().lower()
-        notes = self.index_manager.get_all_notes()
 
         # Keyword search
         keyword_results = {}
-        for note in notes:
-            score, matched_fields = self._calculate_relevance(note, query_lower, search_in, fuzzy)
-            if score > 0:
-                keyword_results[note.ulid] = (score, matched_fields)
+
+        if not fuzzy:
+            # Use FTS5 BM25 for non-fuzzy keyword search (O(log n))
+            ranked = self.index_manager.search_text_ranked(query.strip(), limit=limit * 2)
+            for note, bm25_score in ranked:
+                # Normalise BM25 score to similar scale as legacy scoring
+                keyword_results[note.ulid] = (bm25_score, ['title', 'content', 'tags', 'summary'])
+        else:
+            notes = self.index_manager.get_all_notes()
+            for note in notes:
+                score, matched_fields = self._calculate_relevance(note, query_lower, search_in, fuzzy)
+                if score > 0:
+                    keyword_results[note.ulid] = (score, matched_fields)
+
+        notes = self.index_manager.get_all_notes()
 
         # Semantic search (if enabled)
         semantic_results = {}

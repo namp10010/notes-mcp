@@ -27,7 +27,6 @@ classifiers = [
 dependencies = [
     "python-ulid>=1.1.0",
     "python-frontmatter>=1.1.0",
-    "filelock>=3.13.0",
     "pyyaml>=6.0",
     "mcp>=1.25.0",
     "rapidfuzz>=3.0.0",
