@@ -24,6 +24,17 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
+dependencies = [
+    "python-ulid>=1.1.0",
+    "python-frontmatter>=1.1.0",
+    "filelock>=3.13.0",
+    "pyyaml>=6.0",
+    "mcp>=1.25.0",
+    "rapidfuzz>=3.0.0",
+    "nltk>=3.8.0",
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+]
 
 [project.scripts]
 notes-mcp = "notes_mcp.server:main"
