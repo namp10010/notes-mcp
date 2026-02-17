@@ -75,8 +75,14 @@ class SemanticEngine:
             logger.info(f"Loading embedding model: {self.model_name}")
             self.model = SentenceTransformer(self.model_name)
         except Exception as e:
-            logger.error(f"Failed to load embedding model: {e}")
-            self.enabled = False
+            logger.warning(f"Failed to load embedding model '{self.model_name}': {e}")
+            logger.info("Falling back to all-MiniLM-L6-v2")
+            try:
+                self.model = SentenceTransformer('all-MiniLM-L6-v2')
+                self.embedding_dim = 384
+            except Exception as e2:
+                logger.error(f"Failed to load fallback model: {e2}")
+                self.enabled = False
 
     def _load_index(self):
         """Load FAISS index and metadata from disk."""
