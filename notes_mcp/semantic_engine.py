@@ -148,20 +148,45 @@ class SemanticEngine:
     def remove_note(self, ulid: str):
         """Remove a note's embedding from the index.
 
-        Note: FAISS doesn't support deletion, so we rebuild the index.
+        Note: FAISS doesn't support deletion, so we rebuild the index
+        from the remaining embeddings.
 
         Args:
             ulid: ULID of note to remove
         """
-        if not self.enabled:
+        if not self.enabled or self.index is None:
             return
 
-        # Find and remove from metadata
-        self.metadata = [m for m in self.metadata if m["ulid"] != ulid]
+        try:
+            # Collect indices to keep
+            remaining = []
+            for m in self.metadata:
+                if m["ulid"] != ulid:
+                    remaining.append(m)
 
-        # Rebuild index (FAISS IndexFlatL2 doesn't support deletion)
-        self.index = faiss.IndexFlatL2(self.embedding_dim)
-        logger.debug(f"Removed embedding for note {ulid}, index rebuilt")
+            if len(remaining) == len(self.metadata):
+                logger.warning(f"Note {ulid} not found in semantic index")
+                return
+
+            # Reconstruct embeddings for the entries we are keeping
+            old_index = self.index
+            new_index = faiss.IndexFlatL2(self.embedding_dim)
+
+            for m in remaining:
+                vec = old_index.reconstruct(m["embedding_id"])
+                new_index.add(vec.reshape(1, -1))
+
+            # Reassign embedding_ids to match new index positions
+            self.metadata = [
+                {"ulid": m["ulid"], "embedding_id": i}
+                for i, m in enumerate(remaining)
+            ]
+            self.index = new_index
+
+            self._save_index()
+            logger.debug(f"Removed embedding for note {ulid}, index rebuilt")
+        except Exception as e:
+            logger.error(f"Failed to remove note {ulid} from semantic index: {e}")
 
     def rebuild_index(self, notes: List[Note]):
         """Rebuild the semantic index from scratch.
