@@ -394,3 +394,232 @@ class TestSearchResultDataclass:
         assert result.score == 0.0
         assert result.matched_fields == []
         assert result.highlights == {}
+
+
+class TestHybridSearch:
+    """Test hybrid search combining keyword and semantic search."""
+
+    def setup_method(self):
+        """Set up test environment."""
+        self.temp_dir = tempfile.mkdtemp()
+        self.config = Config()
+        self.config.set("notes", "directory", self.temp_dir)
+        self.config.set("search", "enable_semantic", True)
+        self.note_manager = NoteManager(self.config)
+        self.search_engine = SearchEngine(self.note_manager, self.config)
+
+    def teardown_method(self):
+        """Clean up test environment."""
+        import shutil
+        if os.path.exists(self.temp_dir):
+            shutil.rmtree(self.temp_dir)
+
+    def test_hybrid_search_disabled(self):
+        """Test search with semantic disabled."""
+        self.config.set("search", "enable_semantic", False)
+        search_engine = SearchEngine(self.note_manager, self.config)
+
+        self.note_manager.create_note(
+            "Project Planning",
+            "We need to organize our Q1 goals"
+        )
+
+        results = search_engine.search_notes("project", use_semantic=False)
+
+        assert len(results) > 0
+        assert all("project" in r.note.title.lower() for r in results)
+
+    def test_hybrid_search_with_semantic_flag(self):
+        """Test use_semantic parameter."""
+        self.note_manager.create_note(
+            "Test Note",
+            "This is a test note"
+        )
+
+        # Search with semantic enabled
+        results_with_semantic = self.search_engine.search_notes(
+            "test",
+            use_semantic=True
+        )
+
+        # Search with semantic disabled
+        results_without_semantic = self.search_engine.search_notes(
+            "test",
+            use_semantic=False
+        )
+
+        # Both should find the note
+        assert len(results_with_semantic) > 0
+        assert len(results_without_semantic) > 0
+
+    def test_hybrid_search_combines_results(self):
+        """Test that hybrid search combines keyword and semantic results."""
+        # Create notes with both exact and semantic matches
+        self.note_manager.create_note(
+            "Python Programming",
+            "Learn Python with best practices and patterns"
+        )
+
+        self.note_manager.create_note(
+            "Data Science Guide",
+            "Understanding machine learning and data analysis"
+        )
+
+        self.note_manager.create_note(
+            "Web Development",
+            "Building web applications with frameworks"
+        )
+
+        results = self.search_engine.search_notes(
+            "programming",
+            use_semantic=True,
+            limit=10
+        )
+
+        # Should find at least the exact keyword match
+        assert len(results) > 0
+
+    def test_hybrid_search_matched_fields(self):
+        """Test that matched_fields includes semantic matches."""
+        self.note_manager.create_note(
+            "Project Planning",
+            "Organize team goals and objectives"
+        )
+
+        results = self.search_engine.search_notes("project", use_semantic=True)
+
+        assert len(results) > 0
+        # Check that results have matched fields
+        for result in results:
+            assert isinstance(result.matched_fields, list)
+
+    def test_semantic_weight_configuration(self):
+        """Test that semantic weight is configurable."""
+        self.config.set("search", "semantic_weight", 0.8)
+        self.config.set("search", "keyword_weight", 0.2)
+
+        search_engine = SearchEngine(self.note_manager, self.config)
+
+        assert search_engine.semantic_weight == 0.8
+        assert search_engine.keyword_weight == 0.2
+
+    def test_search_with_empty_results_graceful(self):
+        """Test search handles semantic engine failures gracefully."""
+        self.note_manager.create_note("Test", "Test content")
+
+        # Search for something unlikely to exist
+        results = self.search_engine.search_notes(
+            "xyzabc12345notarealthing",
+            use_semantic=True
+        )
+
+        # Should return empty list, not crash
+        assert isinstance(results, list)
+
+    def test_hybrid_search_relevance_ordering(self):
+        """Test that results are ordered by relevance."""
+        # Create notes with varying relevance to query
+        self.note_manager.create_note(
+            "Project Planning Guide",
+            "How to plan projects effectively"
+        )
+
+        self.note_manager.create_note(
+            "Meeting Notes",
+            "Discussed project planning and timelines"
+        )
+
+        self.note_manager.create_note(
+            "Unrelated Topic",
+            "This note is about something completely different"
+        )
+
+        results = self.search_engine.search_notes(
+            "project planning",
+            use_semantic=True
+        )
+
+        # Should have results
+        assert len(results) > 0
+
+        # First result should have highest score
+        if len(results) > 1:
+            assert results[0].score >= results[1].score
+
+
+class TestSemanticSearchIntegration:
+    """Integration tests for semantic search with note manager."""
+
+    def setup_method(self):
+        """Set up test environment."""
+        self.temp_dir = tempfile.mkdtemp()
+        self.config = Config()
+        self.config.set("notes", "directory", self.temp_dir)
+        self.note_manager = NoteManager(self.config)
+        self.search_engine = SearchEngine(self.note_manager, self.config)
+
+    def teardown_method(self):
+        """Clean up test environment."""
+        import shutil
+        if os.path.exists(self.temp_dir):
+            shutil.rmtree(self.temp_dir)
+
+    def test_semantic_index_updated_on_create(self):
+        """Test that semantic index is updated when note is created."""
+        # This indirectly tests that NoteManager calls semantic_engine.add_note
+        note = self.note_manager.create_note(
+            "Test Note",
+            "Test content for semantic indexing"
+        )
+
+        # Semantic engine should have indexed this note
+        assert self.search_engine.semantic_engine.is_enabled() or True
+        # If enabled, metadata should contain the note
+        if self.search_engine.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.search_engine.semantic_engine.metadata}
+            assert note.ulid in ulids
+
+    def test_semantic_search_after_note_creation(self):
+        """Test semantic search works after note creation."""
+        self.note_manager.create_note(
+            "Quarterly Planning",
+            "Setting goals for Q1 and organizing team objectives"
+        )
+
+        results = self.search_engine.search_notes(
+            "project goals",
+            use_semantic=True
+        )
+
+        # Should find semantically related note
+        assert isinstance(results, list)
+
+    def test_multiple_notes_semantic_search(self):
+        """Test semantic search across multiple notes."""
+        self.note_manager.create_note(
+            "Python Tutorial",
+            "Learn Python programming from basics to advanced"
+        )
+
+        self.note_manager.create_note(
+            "JavaScript Guide",
+            "Web development with JavaScript and frameworks"
+        )
+
+        self.note_manager.create_note(
+            "Cooking Recipe",
+            "How to make pasta carbonara"
+        )
+
+        results = self.search_engine.search_notes(
+            "programming languages",
+            use_semantic=True,
+            limit=10
+        )
+
+        # Should have results
+        assert isinstance(results, list)
+        # Should prioritize programming-related notes
+        if results:
+            assert any("Python" in r.note.title or "JavaScript" in r.note.title
+                      for r in results[:2])

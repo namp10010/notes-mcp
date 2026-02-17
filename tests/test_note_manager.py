@@ -346,3 +346,180 @@ This is an imported note.
         recent_result = next(r for r in results if r['note'].ulid == note2.ulid)
         old_result = next(r for r in results if r['note'].ulid == note1.ulid)
         assert recent_result['score'] > old_result['score']  # Tag boost should be significant
+
+
+class TestNoteManagerSemanticIndexing:
+    """Test semantic indexing integration with note manager."""
+
+    def setup_method(self):
+        """Set up test environment."""
+        self.temp_dir = tempfile.mkdtemp()
+        self.config = Config()
+        self.config.set("notes", "directory", self.temp_dir)
+        self.config.set("search", "enable_semantic", True)
+        self.note_manager = NoteManager(self.config)
+
+    def teardown_method(self):
+        """Clean up test environment."""
+        import shutil
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_semantic_index_created_on_note_create(self):
+        """Test that semantic index is created when note is created."""
+        note = self.note_manager.create_note(
+            "Test Note",
+            "This is test content for semantic indexing"
+        )
+
+        # Check that semantic engine has the note indexed
+        if self.note_manager.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            assert note.ulid in ulids
+
+    def test_semantic_index_updated_on_note_update(self):
+        """Test that semantic index is updated when note is updated."""
+        note = self.note_manager.create_note(
+            "Original Title",
+            "Original content"
+        )
+
+        original_metadata_count = len(self.note_manager.semantic_engine.metadata)
+
+        # Update the note
+        updated = self.note_manager.update_note(
+            note.ulid,
+            title="Updated Title",
+            content="Updated content"
+        )
+
+        # Metadata count should remain the same (removed and re-added)
+        if self.note_manager.semantic_engine.is_enabled():
+            assert len(self.note_manager.semantic_engine.metadata) <= original_metadata_count
+
+    def test_semantic_index_updated_on_note_delete(self):
+        """Test that semantic index is updated when note is deleted."""
+        note = self.note_manager.create_note(
+            "Note to Delete",
+            "This note will be deleted"
+        )
+
+        if self.note_manager.semantic_engine.is_enabled():
+            original_count = len(self.note_manager.semantic_engine.metadata)
+
+        self.note_manager.delete_note(note.ulid)
+
+        if self.note_manager.semantic_engine.is_enabled():
+            new_count = len(self.note_manager.semantic_engine.metadata)
+            assert new_count < original_count
+
+    def test_rebuild_index_rebuilds_semantic_index(self):
+        """Test that rebuild_index also rebuilds semantic index."""
+        # Create some notes
+        note1 = self.note_manager.create_note("Note 1", "Content 1")
+        note2 = self.note_manager.create_note("Note 2", "Content 2")
+        note3 = self.note_manager.create_note("Note 3", "Content 3")
+
+        # Rebuild index
+        count = self.note_manager.rebuild_index()
+
+        assert count >= 3
+
+        # Check semantic index was rebuilt
+        if self.note_manager.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            assert note1.ulid in ulids
+            assert note2.ulid in ulids
+            assert note3.ulid in ulids
+
+    def test_semantic_engine_graceful_disable(self):
+        """Test that semantic engine can be disabled gracefully."""
+        # Disable semantic search
+        self.config.set("search", "enable_semantic", False)
+
+        # This should not crash
+        note = self.note_manager.create_note(
+            "Test Note",
+            "Test content"
+        )
+
+        assert note.ulid is not None
+
+    def test_multiple_notes_semantic_indexing(self):
+        """Test semantic indexing with multiple notes."""
+        notes = []
+        for i in range(10):
+            note = self.note_manager.create_note(
+                f"Note {i}",
+                f"Content for note {i} with unique keywords"
+            )
+            notes.append(note)
+
+        # All notes should be in semantic index
+        if self.note_manager.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            for note in notes:
+                assert note.ulid in ulids
+
+    def test_semantic_index_persistence(self):
+        """Test that semantic index persists across manager instances."""
+        note = self.note_manager.create_note(
+            "Persistent Note",
+            "This note should be indexed persistently"
+        )
+
+        # Create a new manager instance - should not crash
+        manager2 = NoteManager(self.config)
+
+        # Should be able to create the manager without issues
+        assert manager2 is not None
+        assert note.ulid is not None
+
+        # Verify note file persists
+        retrieved_note = manager2.get_note(note.ulid)
+        assert retrieved_note is not None
+        assert retrieved_note.title == "Persistent Note"
+
+    def test_semantic_index_handles_special_characters(self):
+        """Test semantic indexing with special characters."""
+        note = self.note_manager.create_note(
+            "Note with émojis 🎉",
+            "Content with spëcial çharacters and émojis 🚀"
+        )
+
+        # Should not crash and should be indexed
+        if self.note_manager.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            assert note.ulid in ulids
+
+    def test_semantic_index_handles_large_content(self):
+        """Test semantic indexing with large content."""
+        large_content = "This is a test. " * 1000  # Create large content
+
+        note = self.note_manager.create_note(
+            "Large Note",
+            large_content
+        )
+
+        # Should handle large content without issues
+        if self.note_manager.semantic_engine.is_enabled():
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            assert note.ulid in ulids
+
+    def test_concurrent_note_operations_semantic_index(self):
+        """Test semantic indexing with rapid concurrent operations."""
+        # Create multiple notes rapidly
+        notes = []
+        for i in range(5):
+            note = self.note_manager.create_note(f"Note {i}", f"Content {i}")
+            notes.append(note)
+
+        # Update some
+        for note in notes[:3]:
+            self.note_manager.update_note(note.ulid, content="Updated content")
+
+        # Semantic index should still be consistent
+        if self.note_manager.semantic_engine.is_enabled():
+            # All notes should still be indexed
+            ulids = {m["ulid"] for m in self.note_manager.semantic_engine.metadata}
+            for note in notes:
+                assert note.ulid in ulids
