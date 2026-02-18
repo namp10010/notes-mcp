@@ -61,7 +61,9 @@ class NotesMCPServer:
                     "file_path": note.file_path,
                     "created_at": note.created_at,
                     "updated_at": note.updated_at,
-                    "last_accessed": note.last_accessed
+                    "last_accessed": note.last_accessed,
+                    "source_dir": note.source_dir,
+                    "source_repo": note.source_repo
                 }
             }
         except Exception as e:

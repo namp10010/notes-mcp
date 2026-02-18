@@ -6,6 +6,7 @@ import os
 import re
 import hashlib
 import unicodedata
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -245,13 +246,13 @@ def format_iso_timestamp(dt: datetime, format_type: str = "iso") -> str:
 
 def parse_iso_timestamp(timestamp_str: str) -> datetime:
     """Parse ISO 8601 timestamp string.
-    
+
     Args:
         timestamp_str: ISO 8601 timestamp
-        
+
     Returns:
         Parsed datetime
-        
+
     Raises:
         ValueError: If timestamp format is invalid
     """
@@ -262,3 +263,45 @@ def parse_iso_timestamp(timestamp_str: str) -> datetime:
         return datetime.fromisoformat(timestamp_str)
     except ValueError as e:
         raise ValueError(f"Invalid ISO timestamp format: {timestamp_str}") from e
+
+
+def detect_git_remote_url(path: str = None) -> Optional[str]:
+    """Detect GitHub repository URL from git remote in the given directory.
+
+    Args:
+        path: Directory to check for git remote. If None, uses current directory.
+
+    Returns:
+        HTTPS URL of the git remote origin, or None if not available
+    """
+    try:
+        cwd = path or os.getcwd()
+
+        # Get the remote URL
+        result = subprocess.run(
+            ['git', '-C', cwd, 'remote', 'get-url', 'origin'],
+            capture_output=True,
+            text=True,
+            timeout=5
+        )
+
+        if result.returncode != 0:
+            return None
+
+        url = result.stdout.strip()
+        if not url:
+            return None
+
+        # Convert SSH URL to HTTPS
+        if url.startswith('git@'):
+            # Convert git@github.com:user/repo.git to https://github.com/user/repo
+            url = re.sub(r'^git@([^:]+):(.+)\.git$', r'https://\1/\2', url)
+
+        # Strip trailing .git if present
+        if url.endswith('.git'):
+            url = url[:-4]
+
+        return url
+    except (subprocess.TimeoutExpired, FileNotFoundError, Exception):
+        # Not a git repo, git not installed, or other error
+        return None

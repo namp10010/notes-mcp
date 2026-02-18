@@ -275,7 +275,8 @@ class TestIndexManager:
         expected_columns = [
             'ulid', 'date_key', 'friendly_name', 'title', 'tags',
             'frequent_words', 'summary', 'content', 'file_path',
-            'created_at', 'updated_at', 'last_accessed', 'file_size', 'checksum'
+            'created_at', 'updated_at', 'last_accessed', 'file_size', 'checksum',
+            'source_dir', 'source_repo'
         ]
         assert columns == expected_columns
 

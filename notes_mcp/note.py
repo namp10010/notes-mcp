@@ -13,9 +13,9 @@ import logging
 
 from .config import Config
 from .utils import (
-    generate_ulid, format_iso_timestamp, parse_iso_timestamp, 
+    generate_ulid, format_iso_timestamp, parse_iso_timestamp,
     sanitize_filename, calculate_file_hash, get_file_size,
-    extract_friendly_name, clean_text_for_analysis
+    extract_friendly_name, clean_text_for_analysis, detect_git_remote_url
 )
 
 logger = logging.getLogger(__name__)
@@ -24,13 +24,14 @@ logger = logging.getLogger(__name__)
 class Note:
     """Represents a single note with metadata and content."""
     
-    def __init__(self, ulid: str, date_key: str, friendly_name: str, 
+    def __init__(self, ulid: str, date_key: str, friendly_name: str,
                  title: str, content: str, tags: List[str] = None,
                  file_path: str = None, created_at: str = None,
                  updated_at: str = None, last_accessed: str = None,
-                 file_size: int = None, checksum: str = None):
+                 file_size: int = None, checksum: str = None,
+                 source_dir: str = None, source_repo: str = None):
         """Initialize a note.
-        
+
         Args:
             ulid: Unique identifier
             date_key: Date and time key (YYYYMMDDHHmmss)
@@ -44,6 +45,8 @@ class Note:
             last_accessed: ISO timestamp of last access
             file_size: Size of the note file in bytes
             checksum: SHA-256 checksum of the file
+            source_dir: Working directory where note was created
+            source_repo: Git repository URL where note was created
         """
         self.ulid = ulid
         self.date_key = date_key
@@ -57,6 +60,8 @@ class Note:
         self.last_accessed = last_accessed or self.created_at
         self.file_size = file_size
         self.checksum = checksum
+        self.source_dir = source_dir
+        self.source_repo = source_repo
         
         # Cached values for search (used when loaded from index)
         self._cached_summary = None
@@ -64,34 +69,45 @@ class Note:
     
     @classmethod
     def from_content(cls, title: str, content: str, tags: List[str] = None,
-                    config: Config = None) -> 'Note':
+                    config: Config = None, source_dir: str = None,
+                    source_repo: str = None) -> 'Note':
         """Create a new note from content.
-        
+
         Args:
             title: Note title
             content: Note content
             tags: List of tags
             config: Configuration object
-            
+            source_dir: Working directory where note was created (auto-detected if None)
+            source_repo: Git repository URL (auto-detected if None)
+
         Returns:
             New Note instance
         """
         if config is None:
             config = Config()
-        
+
+        # Auto-detect source info if not provided
+        if source_dir is None:
+            source_dir = os.getcwd()
+        if source_repo is None:
+            source_repo = detect_git_remote_url(source_dir)
+
         # Generate identifiers
         ulid = generate_ulid()
         now = datetime.now()
         date_key = format_iso_timestamp(now, format_type="date_key")
         friendly_name = sanitize_filename(extract_friendly_name(title))
-        
+
         return cls(
             ulid=ulid,
             date_key=date_key,
             friendly_name=friendly_name,
             title=title,
             content=content,
-            tags=tags or []
+            tags=tags or [],
+            source_dir=source_dir,
+            source_repo=source_repo
         )
     
     @classmethod
@@ -138,7 +154,9 @@ class Note:
             updated_at=metadata.get('updated_at', format_iso_timestamp(datetime.fromtimestamp(os.path.getmtime(file_path)))),
             last_accessed=metadata.get('last_accessed', format_iso_timestamp(datetime.now())),
             file_size=file_size,
-            checksum=checksum
+            checksum=checksum,
+            source_dir=metadata.get('source_dir'),
+            source_repo=metadata.get('source_repo')
         )
     
     @staticmethod
@@ -240,6 +258,12 @@ class Note:
             'updated_at': self.updated_at,
             'last_accessed': format_iso_timestamp(datetime.now())
         }
+
+        # Add optional source metadata
+        if self.source_dir:
+            metadata['source_dir'] = self.source_dir
+        if self.source_repo:
+            metadata['source_repo'] = self.source_repo
         
         # Write file with frontmatter
         post = frontmatter.Post(self.content, **metadata)
@@ -342,7 +366,7 @@ class Note:
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert note to dictionary representation.
-        
+
         Returns:
             Dictionary with note data
         """
@@ -358,7 +382,9 @@ class Note:
             'updated_at': self.updated_at,
             'last_accessed': self.last_accessed,
             'file_size': self.file_size,
-            'checksum': self.checksum
+            'checksum': self.checksum,
+            'source_dir': self.source_dir,
+            'source_repo': self.source_repo
         }
     
     @classmethod
