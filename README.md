@@ -382,10 +382,12 @@ The server is entirely file-based — there is no database. Storage is split acr
             ┌─────────────────────┐      └───────────┬──────────┘
             │ Apply field weights:│                  │
             │                     │                  │
-            │ title   ×3.0        │                  │
-            │ tags    ×2.0        │                  │
-            │ summary ×1.5        │                  │
-            │ content ×1.0        │                  │
+            │ title        ×3.0   │                  │
+            │ source_dir   ×3.0   │                  │
+            │ source_repo  ×3.0   │                  │
+            │ tags         ×2.0   │                  │
+            │ summary      ×1.5   │                  │
+            │ content      ×1.0   │                  │
             └─────────┬───────────┘                  │
                       │                              │
                       ▼                              │
@@ -423,7 +425,7 @@ The server is entirely file-based — there is no database. Storage is split acr
 
 The two paths run independently and are merged at the end:
 
-- **Keyword path**: loads all notes from the CSV index, scores each field using either exact substring matching or fuzzy matching (`thefuzz` library with `partial_ratio` + `token_set_ratio`), applies field weights and a recency boost.
+- **Keyword path**: loads all notes from the CSV index, scores each field using either exact substring matching or fuzzy matching (`thefuzz` library with `partial_ratio` + `token_set_ratio`), applies field weights (title/source_dir/source_repo ×3, tags ×2, summary ×1.5, content ×1) and a recency boost (max +20%).
 - **Semantic path**: encodes the query with the same sentence-transformer model used at indexing time, performs brute-force L2 nearest-neighbour search against the FAISS index, and converts distances to normalised similarity scores.
 - **Merge**: per-note scores from both paths are combined using weighted addition, then sorted by descending score. Notes found by only one path still appear (the missing path contributes 0).
 
