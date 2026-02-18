@@ -466,9 +466,11 @@ class SearchEngine:
         # Field weights
         weights = {
             'title': 3.0,
-            'content': 1.0,
+            'source_dir': 3.0,
+            'source_repo': 3.0,
             'tags': 2.0,
             'summary': 1.5,
+            'content': 1.0,
             'frequent_words': 1.0
         }
 
