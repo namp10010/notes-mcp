@@ -17,7 +17,7 @@ class Config:
     
     DEFAULT_CONFIG = {
         "notes": {
-            "directory": "~/notes",
+            "directory": "~/.notes",
             "max_file_size": 10485760,  # 10MB
             "auto_rebuild_index": True,
             "index_rebuild_interval": 3600,  # 1 hour
