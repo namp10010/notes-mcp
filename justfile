@@ -47,6 +47,14 @@ server:
 cli *args:
     source venv/bin/activate && python -m notes_mcp.cli_tools {{args}}
 
+# Delete a note
+delete *args:
+    source venv/bin/activate && python -m notes_mcp.cli_tools delete-note {{args}}
+
+# List notes
+list *args:
+    source venv/bin/activate && python -m notes_mcp.cli_tools list-notes {{args}}
+
 # Server status
 status:
     source venv/bin/activate && python -m notes_mcp.server --status
@@ -170,6 +178,8 @@ help:
     @echo "  just test-cov       - Run tests with coverage"
     @echo "  just server         - Run MCP server"
     @echo "  just cli <args>     - Run CLI tools"
+    @echo "  just delete <args>  - Delete a note"
+    @echo "  just list <args>    - List notes"
     @echo "  just status         - Show server status"
     @echo "  just rebuild        - Rebuild index"
     @echo "  just validate       - Validate index"

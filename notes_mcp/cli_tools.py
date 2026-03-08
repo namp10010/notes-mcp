@@ -144,12 +144,12 @@ class CLIToolInterface:
                 "error": str(e)
             }
     
-    def search_note(self, query: str, search_in: List[str] = None, 
+    def search_note(self, query: str, search_in: List[str] = None,
                    fuzzy: bool = False, limit: int = 50) -> Dict[str, Any]:
         """Search notes by content."""
         try:
             notes = self.note_manager.find_notes(query=query, limit=limit)
-            
+
             return {
                 "success": True,
                 "notes": [
@@ -165,6 +165,77 @@ class CLIToolInterface:
                         "last_accessed": note.last_accessed,
                         "summary": note.get_summary(),
                         "relevance_score": 1.0
+                    }
+                    for note in notes
+                ]
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e)
+            }
+
+    def delete_note(self, identifier: str, force: bool = False) -> Dict[str, Any]:
+        """Delete a note by ULID or filename."""
+        try:
+            note = self.note_manager.get_note(identifier, include_content=False)
+            if not note:
+                return {
+                    "success": False,
+                    "error": f"Note not found: {identifier}"
+                }
+
+            if not force:
+                answer = input(f"Delete note '{note.title}' ({note.ulid})? [y/N] ")
+                if answer.lower() != "y":
+                    return {
+                        "success": False,
+                        "error": "Deletion cancelled by user"
+                    }
+
+            deleted = self.note_manager.delete_note(note.ulid)
+            if deleted:
+                return {
+                    "success": True,
+                    "deleted_ulid": note.ulid,
+                    "title": note.title
+                }
+            else:
+                return {
+                    "success": False,
+                    "error": f"Failed to delete note: {identifier}"
+                }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e)
+            }
+
+    def list_notes(self, limit: int = 20, tags: List[str] = None,
+                   sort: str = "updated") -> Dict[str, Any]:
+        """List notes with optional filtering and sorting."""
+        try:
+            if tags:
+                notes = self.note_manager.find_notes(tags=tags, limit=limit)
+            else:
+                notes = self.note_manager.get_recent_notes(limit=limit)
+
+            if sort == "created":
+                notes = sorted(notes, key=lambda n: n.created_at or "", reverse=True)
+            elif sort == "title":
+                notes = sorted(notes, key=lambda n: (n.title or "").lower())
+
+            return {
+                "success": True,
+                "total": len(notes),
+                "notes": [
+                    {
+                        "ulid": note.ulid,
+                        "title": note.title,
+                        "friendly_name": note.friendly_name,
+                        "tags": note.tags,
+                        "created_at": note.created_at,
+                        "updated_at": note.updated_at,
                     }
                     for note in notes
                 ]
@@ -211,7 +282,19 @@ def main():
     search_parser = subparsers.add_parser("search-note", help="Search notes")
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument("--limit", type=int, default=50, help="Maximum results")
-    
+
+    # delete_note command
+    delete_parser = subparsers.add_parser("delete-note", help="Delete a note")
+    delete_parser.add_argument("identifier", help="ULID or filename")
+    delete_parser.add_argument("--force", "-f", action="store_true", help="Skip confirmation")
+
+    # list_notes command
+    list_parser = subparsers.add_parser("list-notes", help="List notes")
+    list_parser.add_argument("--limit", "-n", type=int, default=20, help="Maximum results")
+    list_parser.add_argument("--tags", nargs="*", help="Filter by tags")
+    list_parser.add_argument("--sort", choices=["updated", "created", "title"],
+                             default="updated", help="Sort order")
+
     args = parser.parse_args()
     
     if not args.command:
@@ -254,7 +337,20 @@ def main():
             query=args.query,
             limit=args.limit
         )
-    
+
+    elif args.command == "delete-note":
+        result = cli.delete_note(
+            identifier=args.identifier,
+            force=args.force
+        )
+
+    elif args.command == "list-notes":
+        result = cli.list_notes(
+            limit=args.limit,
+            tags=args.tags,
+            sort=args.sort
+        )
+
     # Output result
     if args.json:
         print(json.dumps(result, indent=2))
@@ -272,6 +368,15 @@ def main():
                 print(f"ULID: {note['ulid']}")
                 if "content" in note:
                     print(f"Content: {note['content'][:100]}...")
+            elif args.command == "delete-note":
+                print(f"Deleted note: {result['title']}")
+                print(f"ULID: {result['deleted_ulid']}")
+            elif args.command == "list-notes":
+                notes = result["notes"]
+                print(f"Total: {result['total']} notes")
+                for note in notes:
+                    tags_str = f" [{', '.join(note['tags'])}]" if note.get("tags") else ""
+                    print(f"  - {note['title']} ({note['ulid']}){tags_str}")
             elif args.command in ["find-note", "search-note"]:
                 notes = result["notes"]
                 print(f"Found {len(notes)} notes:")
