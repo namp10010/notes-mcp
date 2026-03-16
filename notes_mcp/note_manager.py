@@ -102,7 +102,7 @@ class NoteManager:
         return note
     
     def update_note(self, ulid: str, title: str = None, content: str = None, 
-                   tags: List[str] = None) -> Optional[Note]:
+                   tags: List[str] = None, replaced_by: str = None) -> Optional[Note]:
         """Update an existing note.
         
         Args:
@@ -110,6 +110,7 @@ class NoteManager:
             title: New title (optional)
             content: New content (optional)
             tags: New tags (optional)
+            replaced_by: ULID of the note that replaced this one (for archival)
             
         Returns:
             Updated note or None if not found
@@ -131,6 +132,11 @@ class NoteManager:
         
         if tags is not None and tags != note.tags:
             note.tags = tags
+            note.updated_at = note.last_accessed
+            updated = True
+        
+        if replaced_by is not None and replaced_by != note.replaced_by:
+            note.replaced_by = replaced_by
             note.updated_at = note.last_accessed
             updated = True
         

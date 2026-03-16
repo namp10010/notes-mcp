@@ -121,11 +121,34 @@ class TestCreateServer:
 
     def test_create_server_has_tools(self):
         """Test that created server has registered tools."""
+        import shutil
         from mcp.server import Server
-        server = create_server()
-
-        assert isinstance(server, Server)
-        assert server.name == "notes-mcp"
+        
+        # Create a temporary directory for the test
+        temp_dir = tempfile.mkdtemp()
+        try:
+            # Patch the Config to use the temporary directory
+            with patch('notes_mcp.server.Config') as mock_config_class:
+                mock_config = MagicMock()
+                mock_config.get_notes_directory.return_value = temp_dir
+                
+                def mock_get(section, key, default=None):
+                    config_map = {
+                        ('notes', 'directory'): temp_dir,
+                        ('search', 'max_results'): 50,
+                        ('search', 'enable_semantic'): True
+                    }
+                    return config_map.get((section, key), default)
+                
+                mock_config.get.side_effect = mock_get
+                mock_config_class.return_value = mock_config
+                
+                server = create_server()
+            
+            assert isinstance(server, Server)
+            assert server.name == "notes-mcp"
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 class TestMainFunction:

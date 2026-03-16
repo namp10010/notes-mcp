@@ -223,6 +223,80 @@ class NotesMCPServer:
                 "error": str(e)
             }
 
+    
+    async def update_note(self, content: str, note_id: str = None, title: str = None,
+                        tags: List[str] = None) -> Dict[str, Any]:
+        """Update an existing note by archiving the old one and creating a new one.
+        
+        Args:
+            content: New note content
+            note_id: ULID of the note to update (optional)
+            title: New note title; uses existing title if not provided
+            tags: New note tags; uses existing tags if not provided
+            
+        Returns:
+            Information about the new and archived notes
+        """
+        try:
+            # Find the existing note
+            existing_note = None
+            if note_id:
+                existing_note = self.note_manager.get_note(note_id, include_content=False)
+            elif title:
+                # Search for note with matching title
+                search_results = self.search_engine.search_notes(title, limit=1, include_archived=False)
+                if search_results:
+                    existing_note = search_results[0].note
+            
+            if not existing_note and not title:
+                return {
+                    "success": False,
+                    "error": "Either note_id or title must be provided to identify the note to update"
+                }
+            
+            # Determine the title to use for the new note
+            use_title = existing_note.title if existing_note else title
+            
+            # Create the new note with the same or updated tags
+            use_tags = tags if tags is not None else (existing_note.tags if existing_note else None)
+            new_note = self.note_manager.create_note(use_title, content, use_tags)
+            
+            archived_note_id = None
+            if existing_note:
+                # Archive the old note by adding 'archived' tag and replaced_by field
+                updated_tags = list(existing_note.tags) if existing_note.tags else []
+                if 'archived' not in updated_tags:
+                    updated_tags.append('archived')
+                
+                self.note_manager.update_note(
+                    existing_note.ulid,
+                    tags=updated_tags,
+                    replaced_by=new_note.ulid
+                )
+                archived_note_id = existing_note.ulid
+            
+            return {
+                "success": True,
+                "new_note": {
+                    "ulid": new_note.ulid,
+                    "title": new_note.title,
+                    "friendly_name": new_note.friendly_name,
+                    "date_key": new_note.date_key,
+                    "tags": new_note.tags,
+                    "file_path": new_note.file_path,
+                    "created_at": new_note.created_at,
+                    "updated_at": new_note.updated_at,
+                    "last_accessed": new_note.last_accessed
+                },
+                "archived_note_id": archived_note_id
+            }
+        except Exception as e:
+            logger.error(f"Error updating note: {e}")
+            return {
+                "success": False,
+                "error": str(e)
+            }
+
 
 def create_server() -> Server:
     """Create and configure the MCP server."""
@@ -288,6 +362,20 @@ def create_server() -> Server:
                     },
                     "required": ["query"]
                 }
+            ),
+            types.Tool(
+                name="update_note",
+                description="Update an existing note by archiving the old one and creating a new one",
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "string", "description": "New note content"},
+                        "note_id": {"type": "string", "description": "ULID of the note to update"},
+                        "title": {"type": "string", "description": "New note title"},
+                        "tags": {"type": "array", "items": {"type": "string"}, "description": "New tags"}
+                    },
+                    "required": ["content"]
+                }
             )
         ]
     
@@ -301,6 +389,8 @@ def create_server() -> Server:
             result = await notes_server.find_note(**arguments)
         elif name == "search_note":
             result = await notes_server.search_note(**arguments)
+        elif name == "update_note":
+            result = await notes_server.update_note(**arguments)
         else:
             raise ValueError(f"Unknown tool: {name}")
 

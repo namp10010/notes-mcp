@@ -29,7 +29,8 @@ class Note:
                  file_path: str = None, created_at: str = None,
                  updated_at: str = None, last_accessed: str = None,
                  file_size: int = None, checksum: str = None,
-                 source_dir: str = None, source_repo: str = None):
+                 source_dir: str = None, source_repo: str = None,
+                 replaced_by: str = None):
         """Initialize a note.
 
         Args:
@@ -47,6 +48,7 @@ class Note:
             checksum: SHA-256 checksum of the file
             source_dir: Working directory where note was created
             source_repo: Git repository URL where note was created
+            replaced_by: ULID of the note that replaced this one (for archival)
         """
         self.ulid = ulid
         self.date_key = date_key
@@ -62,6 +64,7 @@ class Note:
         self.checksum = checksum
         self.source_dir = source_dir
         self.source_repo = source_repo
+        self.replaced_by = replaced_by
         
         # Cached values for search (used when loaded from index)
         self._cached_summary = None
@@ -156,7 +159,8 @@ class Note:
             file_size=file_size,
             checksum=checksum,
             source_dir=metadata.get('source_dir'),
-            source_repo=metadata.get('source_repo')
+            source_repo=metadata.get('source_repo'),
+            replaced_by=metadata.get('replaced_by')
         )
     
     @staticmethod
@@ -264,6 +268,10 @@ class Note:
             metadata['source_dir'] = self.source_dir
         if self.source_repo:
             metadata['source_repo'] = self.source_repo
+        
+        # Add replaced_by if set
+        if self.replaced_by:
+            metadata['replaced_by'] = self.replaced_by
         
         # Write file with frontmatter
         post = frontmatter.Post(self.content, **metadata)
@@ -384,7 +392,8 @@ class Note:
             'file_size': self.file_size,
             'checksum': self.checksum,
             'source_dir': self.source_dir,
-            'source_repo': self.source_repo
+            'source_repo': self.source_repo,
+            'replaced_by': self.replaced_by
         }
     
     @classmethod

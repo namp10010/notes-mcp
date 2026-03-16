@@ -280,7 +280,8 @@ class SearchEngine:
         self.keyword_weight = self.config.get("search", "keyword_weight", default=0.5)
 
     def search_notes(self, query: str, search_in: List[str] = None,
-                    fuzzy: bool = False, limit: int = None, use_semantic: bool = True) -> List[SearchResult]:
+                    fuzzy: bool = False, limit: int = None, use_semantic: bool = True,
+                    include_archived: bool = False) -> List[SearchResult]:
         """Search notes by query with optional semantic search.
 
         Args:
@@ -289,6 +290,7 @@ class SearchEngine:
             fuzzy: Enable fuzzy matching
             limit: Maximum results (default from config)
             use_semantic: Use semantic search if available
+            include_archived: Include notes with 'archived' tag
 
         Returns:
             List of SearchResult objects sorted by relevance
@@ -370,6 +372,10 @@ class SearchEngine:
                     matched_fields=list(set(r['matched_fields']))
                 ))
 
+        # Filter out archived notes unless explicitly requested
+        if not include_archived:
+            results = [r for r in results if 'archived' not in (r.note.tags or [])]
+
         # Sort by score (descending)
         results.sort(key=lambda r: r.score, reverse=True)
 
@@ -377,7 +383,7 @@ class SearchEngine:
 
     def find_notes(self, date_from: str = None, date_to: str = None,
                   tags: List[str] = None, friendly_name_pattern: str = None,
-                  limit: int = None) -> List[Note]:
+                  limit: int = None, include_archived: bool = False) -> List[Note]:
         """Find notes by criteria.
 
         Args:
@@ -386,6 +392,7 @@ class SearchEngine:
             tags: List of tags to filter by
             friendly_name_pattern: Regex pattern for friendly name
             limit: Maximum results
+            include_archived: Include notes with 'archived' tag
 
         Returns:
             List of matching notes
@@ -404,6 +411,10 @@ class SearchEngine:
 
         if friendly_name_pattern:
             notes = self._filter_by_pattern(notes, friendly_name_pattern)
+
+        # Filter out archived notes unless explicitly requested or 'archived' is in tags filter
+        if not include_archived and 'archived' not in (tags or []):
+            notes = [note for note in notes if 'archived' not in (note.tags or [])]
 
         return notes[:limit]
 

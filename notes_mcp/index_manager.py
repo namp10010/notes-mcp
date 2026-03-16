@@ -82,7 +82,8 @@ class IndexManager:
                     file_size      INTEGER,
                     checksum       TEXT,
                     source_dir     TEXT NOT NULL DEFAULT '',
-                    source_repo    TEXT NOT NULL DEFAULT ''
+                    source_repo    TEXT NOT NULL DEFAULT '',
+                    replaced_by    TEXT NOT NULL DEFAULT ''
                 )
             """)
 
@@ -140,6 +141,8 @@ class IndexManager:
                 conn.execute("ALTER TABLE notes ADD COLUMN source_dir TEXT NOT NULL DEFAULT ''")
             if 'source_repo' not in columns:
                 conn.execute("ALTER TABLE notes ADD COLUMN source_repo TEXT NOT NULL DEFAULT ''")
+            if 'replaced_by' not in columns:
+                conn.execute("ALTER TABLE notes ADD COLUMN replaced_by TEXT NOT NULL DEFAULT ''")
 
             conn.commit()
         finally:
@@ -270,6 +273,7 @@ class IndexManager:
             note.checksum,
             note.source_dir or '',
             note.source_repo or '',
+            note.replaced_by or '',
         )
 
     def _row_to_note(self, row: sqlite3.Row) -> Note:
@@ -294,6 +298,7 @@ class IndexManager:
             last_accessed=row['last_accessed'],
             file_size=int(row['file_size']) if row['file_size'] else None,
             checksum=row['checksum'] if row['checksum'] else None,
+            replaced_by=row['replaced_by'] if row['replaced_by'] else None,
         )
 
         note._cached_summary = row['summary']
@@ -318,8 +323,8 @@ class IndexManager:
                    (ulid, date_key, friendly_name, title, tags,
                     frequent_words, summary, content, file_path,
                     created_at, updated_at, last_accessed,
-                    file_size, checksum, source_dir, source_repo)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    file_size, checksum, source_dir, source_repo, replaced_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 self._note_to_row(note),
             )
             conn.commit()
@@ -340,8 +345,8 @@ class IndexManager:
                    (ulid, date_key, friendly_name, title, tags,
                     frequent_words, summary, content, file_path,
                     created_at, updated_at, last_accessed,
-                    file_size, checksum, source_dir, source_repo)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    file_size, checksum, source_dir, source_repo, replaced_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 self._note_to_row(note),
             )
             conn.commit()
