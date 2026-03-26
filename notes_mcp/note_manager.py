@@ -254,6 +254,18 @@ class NoteManager:
         
         return results
     
+    def list_notes(self, limit: int = 30, from_date: str = None) -> List[Note]:
+        """List notes ordered by created date (newest first).
+
+        Args:
+            limit: Maximum number of notes to return
+            from_date: ISO date string — only return notes created on or after this date
+
+        Returns:
+            List of notes ordered by created_at DESC
+        """
+        return self.index_manager.list_notes(limit=limit, from_date=from_date)
+
     def get_recent_notes(self, limit: int = 10) -> List[Note]:
         """Get recently updated notes.
         

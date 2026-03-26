@@ -626,6 +626,33 @@ class IndexManager:
         finally:
             conn.close()
 
+    def list_notes(self, limit: int = 30, from_date: str = None) -> List[Note]:
+        """List notes ordered by created date (newest first).
+
+        Args:
+            limit: Maximum number of notes to return
+            from_date: ISO date string — only return notes created on or after this date
+
+        Returns:
+            List of notes ordered by created_at DESC
+        """
+        conn = self._get_connection()
+        try:
+            if from_date:
+                cursor = conn.execute(
+                    "SELECT * FROM notes WHERE created_at >= ? "
+                    "ORDER BY created_at DESC LIMIT ?",
+                    (from_date, limit),
+                )
+            else:
+                cursor = conn.execute(
+                    "SELECT * FROM notes ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                )
+            return [self._row_to_note(row) for row in cursor]
+        finally:
+            conn.close()
+
     def get_recent_notes(self, limit: int = 10) -> List[Note]:
         """Get the most recently updated notes.
 

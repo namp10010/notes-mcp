@@ -224,6 +224,37 @@ class NotesMCPServer:
             }
 
     
+    async def list_notes(self, total: int = 30, days: int = 90) -> Dict[str, Any]:
+        """List notes ordered by created date (newest first).
+
+        Args:
+            total: Number of notes to return
+            days: Only include notes created within this many days
+
+        Returns:
+            List of notes with title, tags, and ulid
+        """
+        try:
+            from datetime import datetime, timedelta
+            from_date = (datetime.now() - timedelta(days=days)).isoformat()
+            notes = self.note_manager.list_notes(limit=total, from_date=from_date)
+
+            return {
+                "success": True,
+                "notes": [
+                    {
+                        "ulid": note.ulid,
+                        "title": note.title,
+                        "tags": note.tags,
+                        "created_at": note.created_at,
+                    }
+                    for note in notes
+                ],
+            }
+        except Exception as e:
+            logger.error(f"Error listing notes: {e}")
+            return {"success": False, "error": str(e)}
+
     async def update_note(self, content: str, note_id: str = None, title: str = None,
                         tags: List[str] = None) -> Dict[str, Any]:
         """Update an existing note by archiving the old one and creating a new one.
@@ -364,6 +395,23 @@ def create_server() -> Server:
                 }
             ),
             types.Tool(
+                name="list_notes",
+                description="List notes ordered by created date (newest first)",
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "total": {
+                            "type": "integer",
+                            "description": "Number of notes to return (default: 30)",
+                        },
+                        "days": {
+                            "type": "integer",
+                            "description": "Only include notes created within this many days (default: 90, i.e. ~3 months)",
+                        },
+                    },
+                }
+            ),
+            types.Tool(
                 name="update_note",
                 description="Update an existing note by archiving the old one and creating a new one",
                 inputSchema={
@@ -389,6 +437,8 @@ def create_server() -> Server:
             result = await notes_server.find_note(**arguments)
         elif name == "search_note":
             result = await notes_server.search_note(**arguments)
+        elif name == "list_notes":
+            result = await notes_server.list_notes(**arguments)
         elif name == "update_note":
             result = await notes_server.update_note(**arguments)
         else:
