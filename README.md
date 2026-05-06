@@ -303,7 +303,7 @@ just web
 - **Backend**: FastAPI
 - **Markdown**: marked.js
 
-See [WEB.md](WEB.md) for detailed documentation.
+See [WEB.md](docs/WEB.md) for detailed documentation.
 
 ## File Structure
 
